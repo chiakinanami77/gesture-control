@@ -6,7 +6,7 @@
 
 ## 1. 系统架构与核心亮点
 
-- **纯 ONNX 轻量化部署推理**：模型导出为静态 ONNX（320×320），本地推理端不依赖 PyTorch / Ultralytics，仅通过 `ONNX Runtime + OpenCV` 自主完成 Letterbox 预处理、推理与 NMS 后处理，CPU 单帧平均延迟约 **8.9 ms（>110 FPS）**。
+- **纯 ONNX 轻量化部署推理**：最终模型导出为静态 ONNX（`640×640`，`weights/gesture-v3-640.onnx`），本地推理端不依赖 PyTorch / Ultralytics，仅通过 `ONNX Runtime (DirectML / CPU) + OpenCV` 自主完成 Letterbox 预处理、推理与 NMS 后处理，RTX 4060 DirectML 单帧平均延迟仅 **11.98 ms（83.5 FPS）**。
 - **自适应防抖跟手滤波**：内置 `NoFilter`、`EMAFilter` 与 `OneEuroFilter`（1€ Filter）三种平滑器，兼顾静止悬停防抖与快速移动低延迟跟手。
 - **防误触有限状态机（FSM）与异常安全保护**：
   - **光标冻结**：进入点击类手势时立即锁定光标，防止手指弯曲造成落点偏移。
@@ -17,9 +17,9 @@
 
 | 类别 ID | HaGRID 标签 | 操控功能 | 状态机交互规则 |
 | :---: | :--- | :--- | :--- |
-| 0 | `one`（竖食指） | 移动光标 | ROI 有效区线性映射全屏 + 1€ Filter 自适应平滑 |
+| 0 | `one`（竖食指） | 移动光标 | 触控板式相对位移续移（抬手不重置） + 1€ Filter 自适应平滑 |
 | 1 | `ok`（OK 手势） | 左键单击 / 双击 | **光标冻结**；短按（0.15~0.90s）松手即单击；长按满 `0.90s`（黄圈转满）触发双击并锁定 |
-| 2 | `fist`（握拳） | 左键按住拖拽 | 稳定 `0.15s` 按下左键跟随移动，含 `0.18s` 丢帧容错缓冲 |
+| 2 | `fist`（握拳） | 左键按住拖拽 | 稳定 `0.15s` 按下左键跟随移动，含 `0.30s` 运动模糊丢帧容错缓冲 |
 | 3 | `peace`（比耶） | 右键单击 | 光标冻结 + 稳定 `0.20s` 触发，换姿势或持续移开手后解除锁定 |
 | 4 | `like`（拇指向上） | 滚轮向上 | 稳定确认 `0.16s` 后按固定间隔连续向上滚动 |
 | 5 | `dislike`（拇指向下） | 滚轮向下 | 稳定确认 `0.16s` 后按固定间隔连续向下滚动 |
@@ -33,7 +33,7 @@
 
 ```text
 gesture-control/
-├── config.v2.yaml               # 默认七类 320x320 ONNX 全局配置
+├── config.v2.yaml               # 默认七类 640x640 ONNX 全局配置（gesture-v3-640）
 ├── config.v1.yaml               # 四类精简版配置
 ├── config.yaml                  # Colab 640x640 版配置
 ├── requirements.txt             # 本地轻量化推理依赖
@@ -68,7 +68,7 @@ python -m venv .venv
 # 2. 演练模式启动（只看摄像头检测框、状态机和蓄力环，不接管鼠标）
 .\.venv\Scripts\python.exe -m src.main --dry-run
 
-# 3. 正式启动实时手势操控（默认读取 config.v2.yaml 与 weights/gesture-v2.onnx）
+# 3. 正式启动实时手势操控（默认读取 config.v2.yaml 与 weights/gesture-v3-640.onnx）
 .\.venv\Scripts\python.exe -m src.main
 ```
 
@@ -88,8 +88,8 @@ python -m venv .venv
 # 按人物 user_id 哈希划分训练/验证/测试集（防数据泄露，默认每类 400/80/80）
 .\.venv\Scripts\python.exe scripts/train_local.py prepare --profile seven
 
-# 训练、在独立测试集评估并自动导出 weights/gesture-v2.onnx
-.\.venv\Scripts\python.exe scripts/train_local.py train --profile seven --epochs 20 --batch 32 --amp
+# 训练、在独立测试集评估并自动导出 weights/gesture-v3-640.onnx
+.\.venv\Scripts\python.exe scripts/train_local.py train --profile seven --imgsz 640 --epochs 15 --batch 16 --amp --run gesture-v3-640
 ```
 
 ### 路线 B：Google Colab 云端训练
