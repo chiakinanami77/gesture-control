@@ -1,0 +1,51 @@
+# 手势操控系统全局配置文件
+
+classes:
+  0: one       # 竖食指：移动光标
+  1: ok        # OK 手势：冻结光标 + 短按单击 / 长按双击
+  2: fist      # 握拳：左键按住拖拽
+  3: peace     # 比耶：右键单击
+  4: like      # 竖大拇指向上：滚轮向上
+  5: dislike   # 大拇指向下：滚轮向下
+  6: palm      # 五指张开：安全待机 / 立即释放拖拽
+
+model:
+  path: "weights/best.onnx"
+  input_size: 640
+  conf_threshold: 0.45
+  iou_threshold: 0.45
+
+camera:
+  id: 0
+  width: 1280
+  height: 720
+  flip_horizontal: true
+  # 有效操控区域 ROI（归一化坐标 [x_min, y_min, x_max, y_max]）
+  # 手在该框内移动即可映射到整个屏幕，避免大幅度挥手
+  roi: [0.18, 0.15, 0.82, 0.82]
+
+smoother:
+  # 可选: "one_euro"（推荐，自适应低延迟平滑） | "ema" | "none"
+  method: "one_euro"
+  ema_alpha: 0.35
+  one_euro_min_cutoff: 1.2
+  one_euro_beta: 0.008
+  one_euro_d_cutoff: 1.0
+
+controller:
+  # 短按单击 / 长按双击（秒）
+  click_min_hold: 0.15          # 小于此时间视为瞬时抖动忽略
+  double_click_hold: 0.75       # 持续保持达到此时间触发双击
+  click_cooldown: 0.35          # 触发后冷却时间
+
+  # 握拳拖拽（秒）
+  drag_engage_hold: 0.15        # 握拳稳定多久后按下左键
+  drag_release_grace: 0.18      # 拖拽中丢帧容错窗口
+
+  # 右键单击（秒）
+  right_click_hold: 0.20
+  right_click_cooldown: 0.80
+
+  # 滚轮控制
+  scroll_interval: 0.08         # 滚动触发间隔（秒）
+  scroll_amount: 3              # 每次滚动格数
